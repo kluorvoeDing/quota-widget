@@ -144,7 +144,7 @@ const moduleBoard = (() => {
   const $ = (id) => document.getElementById(id)
   const titles = [
     '剩餘額度',
-    '堆疊面積圖',
+    '用量走勢',
     '重置前剩餘',
     '每週利用率',
     '帳戶使用分布',
@@ -220,7 +220,14 @@ const moduleBoard = (() => {
   function put(i, body, left, right, tag) {
     const c = cards[i]
     c.querySelector('.chart').innerHTML = body
-    c.querySelector('footer').innerHTML = '<span>' + left + '</span><span>' + right + '</span>'
+    const footer = c.querySelector('footer')
+    if ([0, 2, 8, 11, 12, 14].includes(i) || (i === 9 && unit === 3)) {
+      c.querySelector('h2').dataset.tip = [left, right].filter(Boolean).join(' · ')
+      right = ''
+      if (i !== 8) left = ''
+    }
+    footer.innerHTML = '<span>' + left + '</span><span>' + right + '</span>'
+    footer.hidden = !left && !right && ![1, 3, 9].includes(i)
     c.querySelector('.title b').textContent = tag ?? ''
   }
   function rank(name, value, text, info, color = 'var(--accent)', marker = null) {
@@ -441,7 +448,7 @@ const moduleBoard = (() => {
     chart(1, days.slice(-length).map(md), values, format, {
       stack: true,
       bar,
-      tag: ['下降百分點', 'API 等值 USD', '含快取'][stackMetric],
+      tag: ['百分點', 'API 等值 USD', '含快取'][stackMetric],
     })
   }
   function tokenChart() {
@@ -752,7 +759,7 @@ const moduleBoard = (() => {
             '%',
         ),
       ),
-      '各帳戶最近 5 次回升',
+      '近 5 期',
       '舊 → 新',
       '',
     )
@@ -811,7 +818,7 @@ const moduleBoard = (() => {
         ),
       ),
       range,
-      'API 等值估算 · USD',
+      'USD',
       '',
     )
     const heatMax = Math.max(...accounts.flatMap((a) => a.hourly.flat()))

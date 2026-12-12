@@ -884,3 +884,11 @@ body {
     width: min(100%, var(--w, calc(50% - 4px)));
   }
 }
+
+#board .card:has(footer[hidden]) {
+  grid-template-rows: 22px minmax(0, 1fr);
+}
+#board .card[data-module='0'] {
+  min-height: 148px;
+  height: var(--h, 155px);
+}
