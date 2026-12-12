@@ -140,8 +140,12 @@
     .compare-summary strong { font-size: 13px; }
   }
 </style>
+<link rel="stylesheet" href="./modules.css">
 </head>
 <body>
+<div class="toolbar"><button id="edit">自訂模組</button><span id="saveState" role="status"></span></div>
+<dialog id="editor"><div class="row"><h2>我的面板</h2><button id="preset">預設</button><button id="reset">還原尺寸</button><button id="done">完成</button></div><div id="moduleList"></div></dialog>
+<div id="empty" hidden>請選擇模組</div><div id="board" hidden></div><div id="tip" hidden></div>
 <div class="quota" id="quota"><div class="empty" style="grid-column:1/-1">讀取中…</div></div>
 
 <section class="usage" id="usage" hidden>
@@ -174,6 +178,7 @@
 
 <div class="foot"><button class="reload" id="reload" title="重新讀取最新資料" aria-label="重新讀取">↻</button><span id="stamp"></span></div>
 
+<script src="./modules.js"></script>
 <script src="./comparison.js"></script>
 <script>
 // 資料來自網址 ?g=<gist id>：quota.json（目前額度）、history.json（額度歷史）、usage.json（token 與等值 API 費用）
@@ -452,10 +457,18 @@ chartStyles.addEventListener('keydown', e => {
 // ---------- 讀取 ----------
 function render(data) {
   LAST = data
-  renderQuota(data)
   renderUsage()
+  try {
+    moduleBoard.update(data, HIST, USAGE)
+    document.getElementById('quota').hidden = true
+  } catch (error) {
+    console.error('模組載入失敗', error.name)
+    document.getElementById('board').hidden = true
+    document.getElementById('quota').hidden = false
+    renderQuota(data)
+  }
   const d = new Date(data.updatedAt), stamp = document.getElementById('stamp')
-  stamp.textContent = `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+  stamp.textContent = (data === SAMPLE ? '示意資料 · ' : '') + `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`
   stamp.classList.toggle('stale', (Date.now() - data.updatedAt) / 3600e3 > 12)
 }
 
