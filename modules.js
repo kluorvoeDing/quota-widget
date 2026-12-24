@@ -46,6 +46,16 @@ const moduleBoard = (() => {
     const canonical = alias ? model.replace(new RegExp('^' + alias[0] + '$'), alias[1]) : model
     return Object.hasOwn(priceTable.rates, canonical) ? priceTable.rates[canonical] : null
   }
+  const hours = (w) => (w?.resetsAt ? (w.resetsAt - Date.now()) / 3600000 : null)
+  const balance = (name, week, brief) => ({
+    name,
+    remaining: week?.remaining ?? null,
+    short: brief?.remaining ?? null,
+    hoursLeft: hours(week),
+    shortLeft: hours(brief),
+    reset: week?.resetsAt ? clock(week.resetsAt) : '—',
+    shortReset: brief?.resetsAt ? clock(brief.resetsAt) : '—',
+  })
   function prepare(snapshot, history, usage) {
     const today = key(Date.now())
     const end = Date.parse(today + 'T00:00:00Z')
@@ -105,15 +115,8 @@ const moduleBoard = (() => {
           models.set(model, (models.get(model) || 0) + vec[1])
           rates[model] = rateFor(model)
         }
-      const hours = (w) => (w?.resetsAt ? (w.resetsAt - Date.now()) / 3600000 : null)
       return {
-        name: name === 'Google AI Pro' ? 'Gemini' : name,
-        remaining: week?.remaining ?? null,
-        short: brief?.remaining ?? null,
-        hoursLeft: hours(week),
-        shortLeft: hours(brief),
-        reset: week?.resetsAt ? clock(week.resetsAt) : '—',
-        shortReset: brief?.resetsAt ? clock(brief.resetsAt) : '—',
+        ...balance(name === 'Google AI Pro' ? 'Gemini' : name, week, brief),
         daily: days.map((d) => daily.get(d) ?? null),
         hourly,
         cycles: cycles.slice(-5),
@@ -121,6 +124,14 @@ const moduleBoard = (() => {
         tokens: records.map((r) => r?.tok ?? null),
         cost: records.map((r) => r?.usd ?? null),
       }
+    })
+    // 「剩餘額度」專用的列：Google 帳戶另有一組 Claude / GPT-OSS 額度，其他模組仍以帳戶為單位
+    balances = accounts.flatMap((a, i) => {
+      const pool = (period) => entries[i].windows?.find((w) => w.label === 'Claude / GPT-OSS · ' + period)
+      const week = pool('每週'),
+        brief = pool('5 小時')
+      const own = { ...a, color: colors[i] }
+      return week || brief ? [own, { ...balance('Claude / GPT-OSS', week, brief), color: colors[i] }] : [own]
     })
     monthData = {}
     const first = [...dailyUsage.keys()].sort()[0] || days[0]
@@ -134,6 +145,7 @@ const moduleBoard = (() => {
     if (!months.includes(selectedMonth)) selectedMonth = months.at(-1)
   }
   let accounts = [],
+    balances = [],
     days = [],
     range = '',
     monthData = {},
@@ -264,7 +276,7 @@ const moduleBoard = (() => {
   const full = (v) => (v == null ? '無紀錄' : v.toLocaleString('zh-TW'))
   const rows = (fn) => accounts.map(fn).join('')
   function remainingPanel() {
-    const cell = (a, i, shortWindow) => {
+    const cell = (a, shortWindow) => {
       const pct = shortWindow ? a.short : a.remaining
       const left = shortWindow ? a.shortLeft : a.hoursLeft
       if (pct == null) return '<div class="balance">—</div>'
@@ -276,18 +288,15 @@ const moduleBoard = (() => {
         (shortWindow ? '5 小時' : '每週') +
         '剩餘 ' +
         fmt(pct) +
-        '%\n時間剩餘 ' +
-        fmt(marker) +
-        '% · ' +
-        reset +
-        ' 重置'
+        '%\n' +
+        (left == null ? '尚無重置時間' : '時間剩餘 ' + fmt(marker) + '% · ' + reset + ' 重置')
       return (
         '<div class="balance" ' +
         tip(desc) +
         '><b>' +
         Math.round(pct) +
         '%</b><span class="module-track" style="--c:' +
-        colors[i] +
+        a.color +
         '"><i style="width:' +
         pct +
         '%"></i>' +
@@ -298,7 +307,7 @@ const moduleBoard = (() => {
     put(
       0,
       '<div class="balances"><span></span><small>5 小時</small><small>每週</small>' +
-        rows((a, i) => '<span>' + esc(a.name) + '</span>' + cell(a, i, true) + cell(a, i, false)) +
+        balances.map((a) => '<span>' + esc(a.name) + '</span>' + cell(a, true) + cell(a, false)).join('') +
         '</div>',
       '色條＝剩餘額度',
       '刻度＝剩餘時間',
